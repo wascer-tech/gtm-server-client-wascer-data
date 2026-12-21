@@ -1,20 +1,28 @@
-# Data Client Wascer
+# Wascer Client
 
-A Google Tag Manager **server** client that turns incoming HTTP requests into
-events your tags can consume. It claims the paths you configure, maps request
-data into event data, and gives you control over cookies and the response the
-browser gets back.
+A Google Tag Manager **server** client that receives the events of the Wascer
+Tag and the webhooks of your platforms. It completes the event data your tags
+need, keeps the visitor cookies and controls what the caller gets back.
 
 Built by [Wascer](https://wascer.com) for the server containers we host, and free
 for anyone to use.
 
 ## What the template does
 
-1. Claims the request paths you list and maps request data into event data.
-2. Optionally exposes the FPID cookie, and can set it as HTTP only.
-3. Can generate a client id and prolong existing cookies on every request.
-4. Accepts multiple events in a single request.
-5. Lets you shape the response: status code, regular body, redirect, or client error.
+1. Receives the Wascer Tag on `/data`, the Wascer platform webhooks on
+   `/datacollect`, and any other path you list.
+2. Turns JSON, form fields and query parameters into event data.
+3. Fills in IP, user agent, language, page, order, product and customer keys
+   when the request brings them under another name.
+4. Identifies the visitor with the `_dcid` cookie and renews the cookie of the
+   Wascer Tag from the server.
+5. Accepts one event or a list of events in the same request.
+6. Answers with JSON, a pixel, a redirect or an error message. Webhooks can get
+   the answer before the tags run.
+
+A request that cannot be read gets status 400 with the reason in the body, for
+example `{"status":"error","reason":"invalid_body"}`. It is never answered as if
+it had been processed.
 
 ## Installation
 
@@ -22,24 +30,53 @@ for anyone to use.
    then **New**.
 2. Open the three dot menu and choose **Import**.
 3. Pick `template.tpl` from this repository and save.
-4. Create a client from the template and set the paths it should claim.
+4. Create a client from the template and check the paths it should receive.
+
+## Updating from Data Client Wascer
+
+Import the new `template.tpl` over the template you already have. Your list of
+paths is kept, and the client keeps receiving only the paths in it. Then open
+the client and turn on what you want to use, because the new options start off
+in a client that already existed.
+
+- Requests on paths that are not in the list now reach the other clients of the
+  container. Before, this client held every request.
+- The answer is still JSON with `"status":"ok"`, now with the time and the id of
+  the event.
 
 ## Fields
 
-| Field | Type | What it does |
-|---|---|---|
-| Expose FPID cookie | Checkbox | Writes the FPID cookie so later requests carry the same identifier. |
-| HTTP only cookie | Checkbox | Marks the cookie HTTP only, hiding it from client side scripts. |
-| Generate client id | Checkbox | Creates a client id when the request does not carry one. |
-| Prolong cookies | Checkbox | Refreshes cookie expiry on every claimed request. |
-| Accept multiple events | Checkbox | Reads more than one event from a single request body. |
-| Response Settings | Group | Status code plus the regular, redirect and client error response bodies. |
-| Accepted Path Settings | Table | Extra paths claimed by this client, on top of the default. |
+| Group | What it decides |
+|---|---|
+| Paths | Whether the client receives `/data` and `/datacollect`, and which other paths. |
+| Events | Lists of events in one request, and an optional value for `source`. |
+| Visitor and cookies | `_dcid`, the cookie of the Wascer Tag, and the copy of FPID the browser can read. |
+| Response | Status, body, redirect, error message, and answering webhooks before the tags. |
+
+## Event data
+
+The original keys of the request are always kept. These are added when missing.
+
+| Key | Also read from |
+|---|---|
+| `event_name` | `eventName`, `event`, `e_n` |
+| `page_location`, `page_referrer`, `page_hostname` | `url`, `href`, `referrer`, `urlref`, `hostname` |
+| `ip_override`, `user_agent`, `language` | `ip`, `userAgent`, then the request itself |
+| `value`, `currency`, `item_*` | the `items` list |
+| `user_data` | e-mail, phone, name and address sent at the top level |
+| `client_id` | the `_dcid` cookie |
+| `timestamp`, `unique_event_id` | created for each event |
 
 ## Requirements
 
 A Google Tag Manager **server** container.
 Templates published by Wascer are tested against the container images we host.
+
+## Tests
+
+```
+node test/run.js
+```
 
 ## Support
 
